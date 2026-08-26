@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Đếm ngược tới 18:00 — giờ Việt Nam</title>
+<style>
+  :root{
+    --ink:#0e1420;          /* nền trời sập tối */
+    --paper:#f2ede4;        /* chữ chính */
+    --muted:#6b7686;        /* nhãn phụ */
+    --amber:#f5a623;        /* nắng 6h chiều */
+    --coral:#e85d4a;        /* chân trời */
+    --line:#232c3d;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:
+      radial-gradient(1200px 600px at 50% 115%, rgba(232,93,74,.22), transparent 60%),
+      radial-gradient(900px 420px at 50% 118%, rgba(245,166,35,.18), transparent 55%),
+      var(--ink);
+    color:var(--paper);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    display:flex;align-items:center;justify-content:center;
+    min-height:100%;padding:24px;
+  }
+  .wrap{width:min(680px,100%);text-align:center}
+
+  .eyebrow{
+    display:flex;align-items:center;justify-content:center;gap:10px;
+    font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);
+  }
+  .eyebrow .dot{width:6px;height:6px;border-radius:50%;background:var(--amber)}
+  .eyebrow strong{color:var(--paper);font-weight:600;letter-spacing:.12em;font-variant-numeric:tabular-nums}
+
+  .digits{
+    margin:28px 0 6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+    font-size:clamp(56px,17vw,150px);
+    font-weight:700;line-height:1;letter-spacing:-.02em;
+    font-variant-numeric:tabular-nums;
+    display:flex;justify-content:center;align-items:baseline;gap:.06em;
+  }
+  .digits .sep{color:var(--amber);transform:translateY(-.04em)}
+  @media (prefers-reduced-motion:no-preference){
+    .digits .sep{animation:blink 2s steps(1) infinite}
+    @keyframes blink{50%{opacity:.35}}
+  }
+  .units{
+    display:flex;justify-content:center;gap:0;color:var(--muted);
+    font-size:12px;letter-spacing:.28em;text-transform:uppercase;
+  }
+  .units span{width:2.6em;text-align:center;flex:1;max-width:180px}
+
+  .track{position:relative;height:2px;background:var(--line);border-radius:2px;margin:44px 8px 12px}
+  .track .fill{
+    position:absolute;inset:0 auto 0 0;width:0%;
+    background:linear-gradient(90deg,var(--amber),var(--coral));border-radius:2px;
+  }
+  .track .sun{
+    position:absolute;top:50%;left:0%;width:12px;height:12px;border-radius:50%;
+    transform:translate(-50%,-50%);
+    background:var(--amber);
+    box-shadow:0 0 0 4px rgba(245,166,35,.15),0 0 18px rgba(245,166,35,.55);
+  }
+  .track .flag{position:absolute;right:0;top:50%;transform:translate(50%,-50%);width:6px;height:6px;border-radius:50%;background:var(--coral)}
+
+  .target{color:var(--muted);font-size:14px}
+  .target b{color:var(--paper);font-weight:600}
+
+  .done{
+    display:none;margin-top:18px;font-size:20px;font-weight:600;color:var(--amber);
+  }
+  .wrap.is-done .done{display:block}
+</style>
+</head>
+<body>
+  <main class="wrap" id="wrap">
+    <div class="eyebrow">
+      <span class="dot"></span>
+      <span>Giờ Việt Nam</span>
+      <strong id="vnclock">--:--:--</strong>
+    </div>
+
+    <div class="digits" aria-live="off">
+      <span id="hh">--</span><span class="sep">:</span><span id="mm">--</span><span class="sep">:</span><span id="ss">--</span>
+    </div>
+    <div class="units"><span>giờ</span><span>phút</span><span>giây</span></div>
+
+    <div class="track" aria-hidden="true">
+      <div class="fill" id="fill"></div>
+      <div class="sun" id="sun"></div>
+      <div class="flag"></div>
+    </div>
+    <div class="target">Tới <b>18:00</b> <span id="which">hôm nay</span></div>
+
+    <div class="done">🎉 Đã 6h chiều!</div>
+  </main>
+
+<script>
+(function(){
+  var TZ = 'Asia/Ho_Chi_Minh';
+  var DAY = 86400000;
+  var fmtDate = new Intl.DateTimeFormat('en-CA', {timeZone:TZ, year:'numeric', month:'2-digit', day:'2-digit'});
+  var fmtTime = new Intl.DateTimeFormat('vi-VN', {timeZone:TZ, hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false});
+
+  function pad(n){ return String(n).padStart(2,'0'); }
+
+  // 18:00 VN = 11:00 UTC (UTC+7, không DST)
+  function targetAfter(nowMs){
+    var p = fmtDate.format(new Date(nowMs)).split('-'); // yyyy-mm-dd theo giờ VN
+    var t = Date.UTC(+p[0], +p[1]-1, +p[2], 11, 0, 0);
+    var rolled = false;
+    if (t <= nowMs){ t = Date.UTC(+p[0], +p[1]-1, +p[2]+1, 11, 0, 0); rolled = true; }
+    return {t:t, rolled:rolled};
+  }
+
+  var wrap = document.getElementById('wrap');
+  var hh = document.getElementById('hh'), mm = document.getElementById('mm'), ss = document.getElementById('ss');
+  var vnclock = document.getElementById('vnclock');
+  var which = document.getElementById('which');
+  var fill = document.getElementById('fill'), sun = document.getElementById('sun');
+
+  var now = Date.now();
+  var cur = targetAfter(now);
+  var doneUntil = 0;
+
+  function tick(){
+    var now = Date.now();
+
+    if (now >= cur.t){            // vừa chạm mốc
+      doneUntil = now + 6000;
+      cur = targetAfter(now);
+    }
+    wrap.classList.toggle('is-done', now < doneUntil);
+
+    var rem = cur.t - now;
+    var s = Math.floor(rem/1000);
+    hh.textContent = pad(Math.floor(s/3600));
+    mm.textContent = pad(Math.floor(s%3600/60));
+    ss.textContent = pad(s%60);
+
+    which.textContent = cur.rolled ? 'ngày mai' : 'hôm nay';
+    vnclock.textContent = fmtTime.format(new Date(now)).replace(/^24/, '00');
+
+    var prog = Math.min(100, Math.max(0, (1 - rem/DAY) * 100)); // tiến độ từ mốc 18:00 gần nhất
+    fill.style.width = prog + '%';
+    sun.style.left = prog + '%';
+  }
+
+  tick();
+  setInterval(tick, 250);
+})();
+</script>
+</body>
+</html>
