@@ -53,7 +53,8 @@
   }
   .units span{width:2.6em;text-align:center;flex:1;max-width:180px}
 
-  .track{position:relative;height:2px;background:var(--line);border-radius:2px;margin:44px 8px 12px}
+  .track{position:relative;height:2px;background:var(--line);border-radius:2px;margin:44px 8px 12px;cursor:ew-resize;touch-action:none}
+  .track::before{content:"";position:absolute;inset:-14px 0}
   .track .fill{
     position:absolute;inset:0 auto 0 0;width:0%;
     background:linear-gradient(90deg,var(--amber),var(--coral));border-radius:2px;
@@ -73,6 +74,80 @@
     display:none;margin-top:18px;font-size:20px;font-weight:600;color:var(--amber);
   }
   .wrap.is-done .done{display:block}
+
+  .stone{margin-top:30px;display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap}
+  .stone button{
+    font:inherit;font-size:12px;letter-spacing:.08em;
+    color:var(--muted);background:transparent;border:1px solid var(--line);
+    border-radius:999px;padding:6px 12px;cursor:pointer;
+  }
+  .stone button:hover{color:var(--paper);border-color:var(--muted)}
+  .stone button.on{color:var(--ink);background:var(--amber);border-color:var(--amber);font-weight:600}
+  .stone input[type="time"]{
+    font:inherit;font-size:12px;color:var(--paper);background:transparent;
+    border:1px solid var(--line);border-radius:999px;padding:5px 10px;
+    color-scheme:dark;
+  }
+  .wrap.warped #vnclock{color:var(--amber)}
+
+  /* ── pháo hoa 18:00 ── */
+  .fireworks{position:fixed;inset:0;pointer-events:none;display:none;overflow:hidden}
+  .wrap.is-done + .fireworks{display:block}
+  .fw{
+    position:absolute;left:var(--x);top:var(--y);
+    width:6px;height:6px;border-radius:50%;
+    color:var(--c);background:transparent;
+    transform:scale(var(--s,1));
+    animation:flash 2.4s var(--d) ease-out infinite;
+  }
+  .fw::before,.fw::after{
+    content:"";position:absolute;inset:0;border-radius:50%;
+    filter:drop-shadow(0 0 5px currentColor);
+  }
+  .fw::before{color:var(--c);animation:burst 2.4s var(--d) ease-out infinite}
+  .fw::after{color:var(--c2,#fff8ea);animation:burst2 2.4s var(--d) ease-out infinite}
+
+  /* lóe sáng lúc nổ */
+  @keyframes flash{
+    0%{box-shadow:0 0 0 0 transparent}
+    5%{box-shadow:0 0 34px 10px currentColor}
+    16%,100%{box-shadow:0 0 0 0 transparent}
+  }
+  /* vòng nổ ngoài: 16 tia, nở rộng rồi rơi nhẹ */
+  @keyframes burst{
+    0%{
+      opacity:0;transform:scale(.2) translateY(0);
+      box-shadow:0 0 0 currentColor,0 0 0 currentColor,0 0 0 currentColor,0 0 0 currentColor,
+                 0 0 0 currentColor,0 0 0 currentColor,0 0 0 currentColor,0 0 0 currentColor,
+                 0 0 0 currentColor,0 0 0 currentColor,0 0 0 currentColor,0 0 0 currentColor,
+                 0 0 0 currentColor,0 0 0 currentColor,0 0 0 currentColor,0 0 0 currentColor;
+    }
+    6%{opacity:1}
+    62%{opacity:.9;transform:scale(.92) translateY(4px)}
+    100%{
+      opacity:0;transform:scale(1) translateY(34px);
+      box-shadow:0 -150px 1px currentColor,57px -139px 1px currentColor,106px -106px 2px currentColor,139px -57px 1px currentColor,
+                 150px 0 1px currentColor,139px 57px 2px currentColor,106px 106px 1px currentColor,57px 139px 1px currentColor,
+                 0 150px 2px currentColor,-57px 139px 1px currentColor,-106px 106px 1px currentColor,-139px 57px 2px currentColor,
+                 -150px 0 1px currentColor,-139px -57px 1px currentColor,-106px -106px 2px currentColor,-57px -139px 1px currentColor;
+    }
+  }
+  /* vòng nổ trong: 8 tia màu sáng, nở trễ hơn một nhịp */
+  @keyframes burst2{
+    0%,10%{
+      opacity:0;transform:scale(.2) translateY(0);
+      box-shadow:0 0 0 currentColor,0 0 0 currentColor,0 0 0 currentColor,0 0 0 currentColor,
+                 0 0 0 currentColor,0 0 0 currentColor,0 0 0 currentColor,0 0 0 currentColor;
+    }
+    16%{opacity:1}
+    62%{opacity:.85}
+    100%{
+      opacity:0;transform:scale(1) translateY(26px);
+      box-shadow:0 -85px 1px currentColor,60px -60px 1px currentColor,85px 0 1px currentColor,60px 60px 1px currentColor,
+                 0 85px 1px currentColor,-60px 60px 1px currentColor,-85px 0 1px currentColor,-60px -60px 1px currentColor;
+    }
+  }
+  @media (prefers-reduced-motion:reduce){.fw,.fw::before,.fw::after{animation:none;display:none}}
 </style>
 </head>
 <body>
@@ -88,7 +163,7 @@
     </div>
     <div class="units"><span>giờ</span><span>phút</span><span>giây</span></div>
 
-    <div class="track" aria-hidden="true">
+    <div class="track" id="track" title="Kéo để tua thời gian">
       <div class="fill" id="fill"></div>
       <div class="sun" id="sun"></div>
       <div class="flag"></div>
@@ -96,7 +171,28 @@
     <div class="target">Tới <b>18:00</b> <span id="which">hôm nay</span></div>
 
     <div class="done">🎉 Đã 6h chiều!</div>
+
+    <div class="stone" id="stone">
+      <button data-speed="0" title="Đóng băng thời gian">⏸</button>
+      <button data-speed="1" title="Thời gian thật">1×</button>
+      <button data-speed="60" title="1 giây = 1 phút">60×</button>
+      <button data-speed="600" title="1 giây = 10 phút">600×</button>
+      <input type="time" id="jump" step="1" title="Nhảy tới giờ VN bất kỳ">
+      <button id="real" title="Trả mọi thứ về hiện tại">↺ giờ thật</button>
+    </div>
   </main>
+
+  <div class="fireworks" aria-hidden="true">
+    <div class="fw" style="--x:18%;--y:28%;--d:0s;--c:#f5a623;--c2:#fff3d6;--s:1.25"></div>
+    <div class="fw" style="--x:78%;--y:22%;--d:.4s;--c:#e85d4a;--c2:#ffd9b0;--s:1.4"></div>
+    <div class="fw" style="--x:50%;--y:12%;--d:.8s;--c:#ffd166;--c2:#fff8ea;--s:1.1"></div>
+    <div class="fw" style="--x:30%;--y:50%;--d:1.15s;--c:#e85d4a;--c2:#f5a623;--s:.85"></div>
+    <div class="fw" style="--x:68%;--y:56%;--d:1.5s;--c:#f5a623;--c2:#ffd9b0;--s:1"></div>
+    <div class="fw" style="--x:8%;--y:64%;--d:.55s;--c:#f2ede4;--c2:#f5a623;--s:.75"></div>
+    <div class="fw" style="--x:90%;--y:62%;--d:.95s;--c:#ffd166;--c2:#e85d4a;--s:.9"></div>
+    <div class="fw" style="--x:40%;--y:32%;--d:1.8s;--c:#f5a623;--c2:#fff3d6;--s:1.3"></div>
+    <div class="fw" style="--x:62%;--y:38%;--d:2.1s;--c:#e85d4a;--c2:#fff8ea;--s:1.15"></div>
+  </div>
 
 <script>
 (function(){
@@ -106,6 +202,20 @@
   var fmtTime = new Intl.DateTimeFormat('vi-VN', {timeZone:TZ, hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false});
 
   function pad(n){ return String(n).padStart(2,'0'); }
+
+  // ── Đá Thời Gian ─────────────────────────────────────────
+  // Thời gian của trang = anchorFake + (thời gian thật trôi qua) × speed.
+  // Kéo mặt trời / bấm nút / nhập giờ đều chỉ dời anchor hoặc đổi speed.
+  var speed = 1;
+  var anchorReal = Date.now();
+  var anchorFake = anchorReal;
+  function vnNow(){ return anchorFake + (Date.now() - anchorReal) * speed; }
+  function rebase(fakeMs){ anchorFake = fakeMs; anchorReal = Date.now(); }
+  function setSpeed(s){ rebase(vnNow()); speed = s; }
+  function setWallTime(h, m, s){
+    var p = fmtDate.format(new Date(vnNow())).split('-'); // ngày hiện tại theo giờ VN
+    rebase(Date.UTC(+p[0], +p[1]-1, +p[2], h-7, m, s));   // VN = UTC+7
+  }
 
   // 18:00 VN = 11:00 UTC (UTC+7, không DST)
   function targetAfter(nowMs){
@@ -122,18 +232,21 @@
   var which = document.getElementById('which');
   var fill = document.getElementById('fill'), sun = document.getElementById('sun');
 
-  var now = Date.now();
-  var cur = targetAfter(now);
+  var cur = targetAfter(vnNow());
   var doneUntil = 0;
 
   function tick(){
-    var now = Date.now();
+    var now = vnNow();
 
-    if (now >= cur.t){            // vừa chạm mốc
-      doneUntil = now + 6000;
+    if (now >= cur.t){            // vừa chạm mốc → pháo hoa 10 giây
+      doneUntil = now + 10000;
       cur = targetAfter(now);
+    } else if (cur.t - now > DAY){ // bị tua ngược về quá khứ
+      cur = targetAfter(now);
+      doneUntil = 0;
     }
     wrap.classList.toggle('is-done', now < doneUntil);
+    wrap.classList.toggle('warped', speed !== 1 || Math.abs(now - Date.now()) > 1500);
 
     var rem = cur.t - now;
     var s = Math.floor(rem/1000);
@@ -149,6 +262,45 @@
     sun.style.left = prog + '%';
   }
 
+  // ── bảng điều khiển ──────────────────────────────────────
+  var speedBtns = document.querySelectorAll('#stone button[data-speed]');
+  function markSpeed(){
+    speedBtns.forEach(function(b){ b.classList.toggle('on', +b.dataset.speed === speed); });
+  }
+  speedBtns.forEach(function(b){
+    b.addEventListener('click', function(){ setSpeed(+b.dataset.speed); markSpeed(); tick(); });
+  });
+  document.getElementById('jump').addEventListener('change', function(){
+    var m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(this.value);
+    if (m){ setWallTime(+m[1], +m[2], +(m[3]||0)); tick(); }
+  });
+  document.getElementById('real').addEventListener('click', function(){
+    speed = 1; rebase(Date.now());
+    document.getElementById('jump').value = '';
+    markSpeed(); tick();
+  });
+
+  // kéo mặt trời trên thanh tiến độ để tua thời gian
+  var track = document.getElementById('track');
+  var dragEnd = 0; // mốc 18:00 cố định trong suốt lượt kéo
+  function scrub(e){
+    var r = track.getBoundingClientRect();
+    var f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    rebase(dragEnd - (1 - f) * DAY);
+    tick();
+  }
+  var dragging = false;
+  track.addEventListener('pointerdown', function(e){
+    dragEnd = cur.t;
+    dragging = true;
+    try{ track.setPointerCapture(e.pointerId); }catch(_){}
+    scrub(e);
+  });
+  track.addEventListener('pointermove', function(e){ if (dragging) scrub(e); });
+  addEventListener('pointerup', function(){ dragging = false; });
+  addEventListener('pointercancel', function(){ dragging = false; });
+
+  markSpeed();
   tick();
   setInterval(tick, 250);
 })();
